@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Contact Us</title>
+    <link
+      href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      /* Центрирање на контејнерот */
+      .container {
+        max-width: 500px; /* максимална ширина */
+        margin: 50px auto; /* центрирање хоризонтално */
+        text-align: center; /* центрирање на текстот */
+      }
+
+      /* Насловот */
+      #contactTitle {
+        text-align: center;
+        margin-bottom: 20px;
+      }
+
+      /* Полињата за внес */
+      form .form-control {
+        text-align: center; /* текстот во средина */
+        width: 100%; /* 100% од контејнерот */
+        margin: 0 auto; /* центрирање */
+        font-size: 14px; /* малку поситни букви */
+      }
+
+      /* Копчето */
+      #sendBtn {
+        display: block;
+        margin: 20px auto 0 auto; /* центрирано копче */
+        padding: 8px 20px;
+        font-size: 14px;
+        border-radius: 6px;
+      }
+    </style>
+    <script>
+      const translations = {
+        mk: {
+          home: "Почетна",
+          about: "За нас",
+          services: "Услуги",
+          contact: "Контакт",
+          exportPdf: "Извези PDF",
+          exportExcel: "Извези Excel",
+          mapSearchPlaceholder: "Пронајди адреса или место",
+          footerText: "© 2025 Skopje Kladilnici | Сите права се задржани",
+          tableColumns: ["ИД", "Име", "Адреса"], // <--- за FeatureTable
+          // --- Contact form
+          contactTitle: "Контакт",
+          name: "Име",
+          email: "Е-пошта",
+          subject: "Тема",
+          message: "Порака",
+          send: "Испрати",
+        },
+        alb: {
+          home: "Ballina",
+          about: "Rreth nesh",
+          services: "Shërbimet",
+          contact: "Kontakt",
+          exportPdf: "Eksporto PDF",
+          exportExcel: "Eksporto Excel",
+          mapSearchPlaceholder: "Gjej adresë ose vend",
+          footerText:
+            "© 2025 Skopje Kladilnici | Të gjitha të drejtat e rezervuara",
+          tableColumns: ["ID", "Emri", "Adresa"],
+          // --- Contact form
+          contactTitle: "Na kontaktoni",
+          name: "Emri",
+          email: "Email",
+          subject: "Subjekti",
+          message: "Mesazhi",
+          send: "Dërgo",
+        },
+        en: {
+          home: "Home",
+          about: "About",
+          services: "Services",
+          contact: "Contact",
+          exportPdf: "Export PDF",
+          exportExcel: "Export Excel",
+          mapSearchPlaceholder: "Find address or place",
+          footerText: "© 2025 Skopje Kladilnici | All rights reserved",
+          tableColumns: ["ID", "Name", "Address"],
+          // --- Contact form
+          contactTitle: "Contact Us",
+          name: "Name",
+          email: "Email",
+          subject: "Subject",
+          message: "Message",
+          send: "Send",
+        },
+      };
+
+      function setLanguage(lang) {
+        const t = translations[lang];
+
+        // Navbar
+        const links = document.querySelectorAll("#navbarNav a");
+        links[0].textContent = t.home;
+        links[1].textContent = t.about;
+        links[2].textContent = t.services;
+        links[3].textContent = t.contact;
+
+        // Footer
+        document.querySelector("footer .text-center").textContent =
+          t.footerText;
+
+        // Contact form
+        document.querySelector("#contactTitle").textContent = t.contactTitle;
+        document.querySelector("label[for='name']").textContent = t.name;
+        document.querySelector("label[for='email']").textContent = t.email;
+        document.querySelector("label[for='theme']").textContent = t.subject;
+        document.querySelector("label[for='message']").textContent = t.message;
+        document.querySelector("#sendBtn").textContent = t.send;
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll(".lang-option").forEach((el) => {
+          el.addEventListener("click", (e) => {
+            e.preventDefault();
+            const lang = el.getAttribute("data-lang");
+            setLanguage(lang);
+          });
+        });
+      });
+    </script>
+  </head>
+  <body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+      <a class="navbar-brand d-flex align-items-center" href="#">
+        <img
+          src="library/logo12.png"
+          alt="Logo"
+          width="40"
+          height="40"
+          class="d-inline-block align-top mr-2"
+        />
+      </a>
+
+      <div class="d-flex align-items" id="navbarNav">
+        <a href="index.html" class="nav-link">Почетна</a>
+        <a href="about.html" class="nav-link">За нас</a>
+        <a href="services.html" class="nav-link">Услуги</a>
+        <a href="contact.html" class="nav-link">Контакт</a>
+      </div>
+
+      <div class="ml-auto d-flex align-items-center">
+        <a href="#" class="lang-option mr-2" data-lang="mk">
+          <img src="library/mk.png" alt="mk" width="30" />
+        </a>
+        <a href="#" class="lang-option mr-2" data-lang="alb">
+          <img src="library/alb.png" alt="alb" width="30" />
+        </a>
+        <a href="#" class="lang-option" data-lang="en">
+          <img src="library/usa.png" alt="en" width="30" />
+        </a>
+      </div>
+    </nav>
+
+    <!-- Contact Form -->
+    <div class="container mt-5">
+      <h2 id="contactTitle">Contact Us</h2>
+      <form action="https://formspree.io/f/xqapaddp" method="POST">
+        <div class="form-group">
+          <label for="name">Name</label>
+          <input
+            type="text"
+            class="form-control"
+            id="name"
+            name="name"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            class="form-control"
+            id="email"
+            name="email"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="theme">Subject</label>
+          <input
+            type="text"
+            class="form-control"
+            id="theme"
+            name="theme"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="message">Message</label>
+          <textarea
+            class="form-control"
+            id="message"
+            name="message"
+            rows="4"
+            required
+          ></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="sendBtn">Send</button>
+      </form>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.2/dist/umd/popper.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+
+    <!-- Footer -->
+    <footer class="bg-light text-lg-start mt-4">
+      <div class="d-flex justify-content-between align-items-center p-3">
+        <div></div>
+        <div class="text-center">
+          © 2025 Skopje Kladilnici | All rights reserved
+        </div>
+        <div class="social-icons">
+          <a href="https://facebook.com" target="_blank" class="mx-2">
+            <img
+              src="https://cdn.jsdelivr.net/npm/simple-icons@v9/icons/facebook.svg"
+              width="24"
+              alt="Facebook"
+            />
+          </a>
+          <a href="https://instagram.com" target="_blank" class="mx-2">
+            <img
+              src="https://cdn.jsdelivr.net/npm/simple-icons@v9/icons/instagram.svg"
+              width="24"
+              alt="Instagram"
+            />
+          </a>
+          <a href="https://twitter.com" target="_blank" class="mx-2">
+            <img
+              src="https://cdn.jsdelivr.net/npm/simple-icons@v9/icons/twitter.svg"
+              width="24"
+              alt="Twitter"
+            />
+          </a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

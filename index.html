@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="initial-scale=1, maximum-scale=1,user-scalable=no"
+    />
+    <!-- <title>Skopje Kladilnici Gdi</title> -->
+    <link
+      href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+
+    <link
+      rel="stylesheet"
+      href="https://js.arcgis.com/4.32/esri/themes/light/main.css"
+    />
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script src="https://js.arcgis.com/4.32/"></script>
+    <script
+      type="module"
+      src="https://js.arcgis.com/map-components/4.32/arcgis-map-components.esm.js"
+    ></script>
+
+    <style>
+      html,
+      body {
+        height: 100%;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        overflow-x: hidden;
+      }
+
+      nav.navbar {
+        position: fixed;
+        top: 0;
+        width: 100%;
+        z-index: 1000;
+      }
+
+      #viewDiv {
+        position: relative;
+        margin-top: 70px;
+        height: 600px;
+        width: 100%;
+      }
+
+      .search-input {
+        width: 300px; /* колку ширина сакаш */
+        display: inline-block;
+      }
+      .table-container {
+        height: 300px;
+        width: 100%;
+        overflow-y: auto; /*ako ima mn podatoci*/
+      }
+
+      .export-buttons {
+        width: 100%;
+        text-align: center;
+        margin: 10px 0;
+      }
+
+      footer {
+        bottom: 0;
+        width: 100%;
+        z-index: 1000;
+        background-color: #f8f9fa;
+      }
+
+      /*tuka probav so flex-wrap za zoom ama ne raboti*/
+      .navbar-nav {
+        flex-wrap: wrap;
+      }
+      footer .d-flex {
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .esri-search,
+      .esri-sketch {
+        background-color: white;
+        border-radius: 4px;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+      }
+
+      /*za widgets*/
+      .widgets-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 8px; /* растојание меѓу видџетите */
+        background: rgba(255, 255, 255, 0.1); /* по избор */
+        padding: 4px;
+      }
+      .widget-item > * {
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      }
+      .esri-ui .esri-widget {
+        width: 40px; /* големина на копчето */
+        height: 40px;
+        padding: 4px;
+        margin: 2px 0; /* растојание меѓу копчиња */
+        border-radius: 6px; /* малку заоблени агли */
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      }
+
+      /* икони/текст да се центрирани и помали */
+      .esri-ui .esri-widget * {
+        font-size: 14px;
+        text-align: center;
+      }
+    </style>
+    <script>
+      let featureTable;
+      const translations = {
+        mk: {
+          home: "Почетна",
+          about: "За нас",
+          services: "Услуги",
+          contact: "Контакт",
+          exportPdf: "Извези PDF",
+          exportExcel: "Извези Excel",
+          allPlaceholder: "Пронајди адреса или место",
+          footerText: "© 2025 Skopje Kladilnici | Сите права се задржани",
+          tableColumns: ["ИД", "Име", "Адреса"],
+        },
+        alb: {
+          home: "Ballina",
+          about: "Rreth nesh",
+          services: "Shërbimet",
+          contact: "Kontakt",
+          exportPdf: "Eksporto PDF",
+          exportExcel: "Eksporto Excel",
+          allPlaceholder: "Gjej adresë ose vend",
+          footerText:
+            "© 2025 Skopje Kladilnici | Të gjitha të drejtat e rezervuara",
+          tableColumns: ["ID", "Emri", "Adresa"],
+        },
+        en: {
+          home: "Home",
+          about: "About",
+          services: "Services",
+          contact: "Contact",
+          exportPdf: "Export PDF",
+          exportExcel: "Export Excel",
+          allPlaceholder: "Find address or place",
+          footerText: "© 2025 Skopje Kladilnici | All rights reserved",
+          tableColumns: ["ID", "Name", "Address"],
+        },
+      };
+      let currentLang = "mk"; //za default mk
+      function setLanguage(lang) {
+        currentLang = lang;
+        const t = translations[lang];
+        const links = document.querySelectorAll("#navbarNav a");
+        links[0].textContent = t.home;
+        links[1].textContent = t.about;
+        links[2].textContent = t.services;
+        links[3].textContent = t.contact;
+
+        document.querySelector("footer .text-center").textContent =
+          t.footerText;
+
+        if (window.featureTable) {
+          const t = translations[lang];
+
+          window.featureTable.columns.forEach((col) => {
+            if (col.fieldName === "objectid") col.label = t.tableColumns[0];
+            if (col.fieldName === "ime") col.label = t.tableColumns[1];
+            if (col.fieldName === "adresa") col.label = t.tableColumns[2];
+          });
+        }
+
+        document.getElementById("exportPdfBtn").textContent = t.exportPdf;
+        document.getElementById("exportExcelBtn").textContent = t.exportExcel;
+        // Search widget placeholder
+        //morav vo window za globalno, ne raboti
+        if (window.searchWidget) {
+          window.setSearchPlaceholder(lang);
+        }
+      }
+
+      require([
+        "esri/Map",
+        "esri/views/MapView",
+        "esri/core/reactiveUtils",
+        "esri/layers/FeatureLayer",
+        "esri/widgets/FeatureTable",
+        "esri/widgets/Search",
+        "esri/widgets/Sketch",
+        "esri/widgets/BasemapGallery",
+        "esri/widgets/LayerList",
+        "esri/widgets/Measurement",
+        "esri/widgets/Bookmarks",
+        "esri/widgets/Home",
+        "esri/widgets/Fullscreen",
+        "esri/widgets/Legend",
+        "esri/widgets/Locate",
+        "esri/widgets/ElevationProfile",
+        "esri/widgets/Print",
+        "esri/widgets/CoordinateConversion",
+        "esri/widgets/Expand",
+      ], (
+        Map,
+        MapView,
+        reactiveUtils,
+        FeatureLayer,
+        FeatureTable,
+        Search,
+        Sketch,
+        BasemapGallery,
+        LayerList,
+        Measurement,
+        Bookmarks,
+        Home,
+        Fullscreen,
+        Legend,
+        Locate,
+        ElevationProfile,
+        Print,
+        CoordinateConversion,
+        Expand
+      ) => {
+        let selectionIdCount = 0; // The filtered selection -> id count
+        let candidate; // The graphic accessed via the view.click event
+        let featureTable; //za export
+        const webmap = new Map({
+          basemap: "streets-vector",
+        });
+
+        const view = new MapView({
+          container: "viewDiv",
+          map: webmap,
+          zoom: 13,
+          center: [21.43141, 41.99646],
+          popupEnabled: false,
+        });
+
+        const sloj = new FeatureLayer({
+          url: "https://app.gdi.mk/arcgis/rest/services/Studenti/Kladilnici_Kazina/MapServer/1",
+        });
+
+        webmap.add(sloj);
+
+        // Sketch Widget
+        const sketchWidget = new Sketch({
+          view: view,
+          layer: sloj, // Optional: specify a layer to sketch on
+        });
+        view.ui.add(sketchWidget, {
+          position: "top-right",
+        });
+
+        // widget za search so prvichen tekst mk
+        //
+
+        window.searchWidget = new Search({
+          view: view,
+          allPlaceholder: translations[currentLang].allPlaceholder,
+        });
+        view.ui.add(window.searchWidget, "top-right");
+
+        window.setSearchPlaceholder = (lang) => {
+          if (window.searchWidget) {
+            const t = translations[lang];
+            window.searchWidget.allPlaceholder = t.allPlaceholder;
+            window.searchWidget.viewModel.allPlaceholder = t.allPlaceholder;
+            window.searchWidget.scheduleRender();
+          }
+        };
+
+        //widgets
+        // креирање на сите видџети
+        // --- Basemap gallery
+        const basemapGallery = new BasemapGallery({ view });
+
+        const basemapExpand = new Expand({
+          view,
+          content: basemapGallery,
+          expandIcon: "layers",
+          expandTooltip: "Basemaps",
+          mode: "floating", // да се отвори во overlay, не да се смести во UI блок
+        });
+
+        // --- Layer list
+        const layerList = new LayerList({ view });
+        const layerListExpand = new Expand({
+          view,
+          content: layerList,
+          expandIcon: "layers",
+        });
+
+        // --- Measurement
+        const measurement = new Measurement({ view });
+        const measurementExpand = new Expand({
+          view,
+          content: measurement,
+          expandIcon: "measure",
+        });
+
+        // --- Bookmarks
+        const bookmarks = new Bookmarks({ view });
+        const bookmarksExpand = new Expand({
+          view,
+          content: bookmarks,
+          expandIcon: "bookmark",
+        });
+
+        // --- Home
+        const home = new Home({ view });
+        const homeExpand = new Expand({
+          view,
+          content: home,
+          expandIcon: "home",
+        });
+
+        // --- Fullscreen
+        const fullscreen = new Fullscreen({ view });
+        const fullscreenExpand = new Expand({
+          view,
+          content: fullscreen,
+          expandIcon: "fullscreen",
+        });
+
+        // --- Legend
+        const legend = new Legend({ view });
+        const legendExpand = new Expand({
+          view,
+          content: legend,
+          expandIcon: "legend",
+        });
+
+        // --- Locate
+        const locate = new Locate({ view });
+        const locateExpand = new Expand({
+          view,
+          content: locate,
+          expandIcon: "locate",
+        });
+
+        // --- Elevation profile
+        const elevationProfile = new ElevationProfile({ view });
+        const elevationExpand = new Expand({
+          view,
+          content: elevationProfile,
+          expandIcon: "graph-line",
+        });
+
+        // --- Print
+        const printWidget = new Print({ view });
+        const printExpand = new Expand({
+          view,
+          content: printWidget,
+          expandIcon: "print",
+        });
+
+        // --- Coordinate Conversion
+        const coordConv = new CoordinateConversion({ view });
+        const coordConvExpand = new Expand({
+          view,
+          content: coordConv,
+          expandIcon: "compass",
+        });
+
+        // --- Add all expands in order
+        view.ui.add(basemapExpand, { position: "top-left", index: 0 });
+        view.ui.add(layerListExpand, { position: "top-left", index: 1 });
+        view.ui.add(measurementExpand, { position: "top-left", index: 2 });
+        view.ui.add(bookmarksExpand, { position: "top-left", index: 3 });
+        view.ui.add(homeExpand, { position: "top-left", index: 4 });
+        view.ui.add(fullscreenExpand, { position: "top-left", index: 5 });
+        view.ui.add(legendExpand, { position: "top-left", index: 6 });
+        view.ui.add(locateExpand, { position: "top-left", index: 7 });
+        view.ui.add(elevationExpand, { position: "top-left", index: 8 });
+        view.ui.add(printExpand, { position: "top-left", index: 9 });
+        view.ui.add(coordConvExpand, { position: "top-left", index: 10 });
+        //
+        basemapExpand.watch("expanded", function (isExpanded) {
+          if (isExpanded) {
+            const contentDiv = basemapExpand.container.querySelector(
+              ".esri-expand__content"
+            );
+            contentDiv.style.width = "300px"; // ширина
+            contentDiv.style.height = "300px"; // висина
+          }
+        });
+
+        //console.log(window.searchWidget.mapSearchPlaceholder);
+        view.when(() => {
+          const featureLayer = webmap.layers.getItemAt(0); // Grabs the first layer in the map
+          // featureLayer.title = "USFS Recreational areas";
+
+          // feature table
+          const featureTable = new FeatureTable({
+            view: view,
+            layer: featureLayer,
+            container: document.getElementById("tableDiv"), //za export
+            visibleElements: {
+              menuItems: {
+                clearSelection: true,
+                refreshData: true,
+                toggleColumns: true,
+                selectedRecordsShowAllToggle: true,
+                selectedRecordsShowSelectedToggle: true,
+                zoomToSelection: true,
+              },
+            },
+            tableTemplate: {
+              columnTemplates: [
+                {
+                  type: "field",
+                  fieldName: "objectid",
+                  label: translations.mk.tableColumns[0],
+                },
+                {
+                  type: "field",
+                  fieldName: "ime",
+                  label: translations.mk.tableColumns[1],
+                },
+                {
+                  type: "field",
+                  fieldName: "adresa",
+                  label: translations.mk.tableColumns[2],
+                },
+              ],
+            },
+            container: document.getElementById("tableDiv"),
+          });
+
+          window.featureTable = featureTable;
+          //za zoom na row click
+          featureTable.when(() => {
+            const grid = featureTable.container.querySelector("vaadin-grid");
+
+            if (grid) {
+              grid.addEventListener("cell-activate", async (e) => {
+                const feature = e.detail.model?.item?.feature;
+                if (!feature) return;
+
+                const objectId = feature.attributes.objectid; // или OBJECTID ако така е во слојот
+
+                // Query на слојот за конкретниот objectId
+                const query = sloj.createQuery();
+                query.objectIds = [objectId];
+                query.returnGeometry = true;
+                query.outFields = ["*"];
+
+                const result = await sloj.queryFeatures(query);
+
+                if (result.features.length) {
+                  const geom = result.features[0].geometry;
+
+                  // Zoom на точката
+                  await view.goTo({
+                    target: geom,
+                    zoom: 18,
+                  });
+
+                  // Optional: popup
+                  view.popup.open({
+                    location: geom,
+                    content: result.features[0].attributes.ime,
+                  });
+                }
+              });
+            }
+          });
+          // Search in table
+          const searchInput = document.getElementById("tableSearch");
+          searchInput.addEventListener("input", () => {
+            const value = searchInput.value.trim();
+
+            if (!value) {
+              // ако е празно, ресетирај
+              featureLayer.definitionExpression = null;
+            } else {
+              // ако е број → пребарува и по objectid
+              if (!isNaN(value)) {
+                featureLayer.definitionExpression = `objectid = ${value} OR ime LIKE '%${value}%' OR adresa LIKE '%${value}%'`;
+              } else {
+                featureLayer.definitionExpression = `ime LIKE '%${value}%' OR adresa LIKE '%${value}%'`;
+              }
+            }
+          });
+          // Listen for when the view is stationary.
+          // If true, set the table to display only the attributes
+          // for the features falling within this extent.
+
+          reactiveUtils.when(
+            () => view.stationary,
+            () => {
+              // Filter out and show only the visible features in the feature table.
+              featureTable.filterGeometry = view.extent;
+            },
+            {
+              initial: true,
+            }
+          );
+
+          // Listen for the view's click event and access the associated graphic.
+
+          view.on("immediate-click", async (event) => {
+            const response = await view.hitTest(event);
+
+            candidate = response.results.find((result) => {
+              return (
+                result.graphic &&
+                result.graphic.layer &&
+                result.graphic.layer === featureLayer
+              );
+            });
+
+            // Add the graphic's ObjectId into the collection of highlightIds.
+            // Check that the featureTable.highlightIds collection
+            // does not include an already highlighted feature.
+            if (candidate) {
+              const objectId = candidate.graphic.getObjectId();
+
+              if (featureTable.highlightIds.includes(objectId)) {
+                // Remove feature from current selection if feature
+                // is already added to highlightIds collection
+                featureTable.highlightIds.remove(objectId);
+              } else {
+                // Add this feature to the featureTable highlightIds collection
+                featureTable.highlightIds.add(objectId);
+                const query = featureLayer.createQuery();
+                query.objectIds = [objectId];
+                query.returnGeometry = true;
+
+                const result = await featureLayer.queryFeatures(query);
+
+                if (result.features.length) {
+                  const geom = result.features[0].geometry;
+                  view
+                    .goTo({
+                      target: geom,
+                      zoom: 19,
+                    })
+                    .catch((err) => console.error(err));
+                }
+              }
+            }
+          });
+
+          // Watch the featureTable's highlightIds.length property,
+          // and get the count of highlighted features within
+          // the table.
+
+          reactiveUtils.watch(
+            () => featureTable.highlightIds.length,
+            (highlightIdsCount) => {
+              // Iterate through the filters within the table.
+              // If the active filter is "Show selection",
+              // changes made to highlightIds (adding/removing)
+              // are reflected.
+
+              featureTable.viewModel.activeFilters.forEach((filter) => {
+                if (filter.type === "selection") {
+                  selectionIdCount = filter.objectIds.length; // the filtered selection's id count
+                  // Check that the filter selection count is equal to the
+                  // highlightIds collection count. If not, update filter selection.
+                  if (selectionIdCount !== highlightIdsCount) {
+                    featureTable.filterBySelection();
+                  }
+                }
+              });
+            }
+          );
+
+          // Export PDF
+          document
+            .getElementById("exportPdfBtn")
+            .addEventListener("click", async () => {
+              const query = featureLayer.createQuery();
+              query.geometry = featureTable.filterGeometry;
+              const results = await featureLayer.queryFeatures(query);
+
+              if (!results.features.length) {
+                alert("Нема податоци за export!");
+                return;
+              }
+              const { jsPDF } = window.jspdf;
+              const doc = new jsPDF();
+
+              doc.setFont("Helvetica");
+              doc.setFontSize(12);
+              doc.text("Извезени Кладилници", 14, 15);
+
+              doc.autoTable({
+                head: [["ИД", "Име", "Адреса"]],
+                body: results.features.map((f) => [
+                  f.attributes.objectid,
+                  f.attributes.ime || "",
+                  f.attributes.adresa || "",
+                ]),
+                startY: 25,
+                styles: { font: "helvetica", fontSize: 10 },
+              });
+
+              doc.save("kladilnici.pdf");
+            });
+
+          // Export Excel
+          document
+            .getElementById("exportExcelBtn")
+            .addEventListener("click", async () => {
+              const query = featureLayer.createQuery();
+              query.geometry = window.featureTable.filterGeometry;
+              const results = await featureLayer.queryFeatures(query);
+
+              if (!results.features.length) {
+                alert("Нема податоци за извезување!");
+                return;
+              }
+              const t = translations[currentLang];
+              //za prevedieni koloni header
+              const data = results.features.map((f) => ({
+                [t.tableColumns[0]]: f.attributes.objectid,
+                [t.tableColumns[1]]: f.attributes.ime || "",
+                [t.tableColumns[2]]: f.attributes.adresa || "",
+              }));
+
+              const worksheet = XLSX.utils.json_to_sheet(data);
+              const workbook = XLSX.utils.book_new();
+              XLSX.utils.book_append_sheet(workbook, worksheet, "Податоци");
+
+              XLSX.writeFile(workbook, "kladilnici.xlsx");
+            });
+        });
+      });
+      document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll(".lang-option").forEach((el) => {
+          el.addEventListener("click", (e) => {
+            e.preventDefault();
+            const lang = el.getAttribute("data-lang");
+            setLanguage(lang);
+          });
+        });
+      });
+    </script>
+  </head>
+
+  <body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+      <!-- <a class="navbar-brand" href="#">Skopje Kladilnici</a> -->
+      <a class="navbar-brand d-flex align-items-center" href="#">
+        <img
+          src="library/logo12.png"
+          alt="Logo"
+          width="40"
+          height="40"
+          class="d-inline-block align-top mr-2"
+        />
+      </a>
+
+      <div class="d-flex align-items" id="navbarNav">
+        <a href="index.html" class="nav-link">Почетна</a>
+        <a href="about.html" class="nav-link">За нас</a>
+        <a href="services.html" class="nav-link">Услуги</a>
+        <a href="contact.html" class="nav-link">Контакт</a>
+      </div>
+      <div class="ml-auto d-flex align-items-center">
+        <a href="#" class="lang-option mr-2" data-lang="mk">
+          <img src="library/mk.png" alt="mk" width="30" />
+        </a>
+        <a href="#" class="lang-option mr-2" data-lang="alb">
+          <img src="library/alb.png" alt="mk" width="30" />
+        </a>
+        <a href="#" class="lang-option" data-lang="en">
+          <img src="library/usa.png" alt="en" width="30" />
+        </a>
+      </div>
+    </nav>
+
+    <div id="viewDiv"></div>
+
+    <div class="table-container">
+      <div class="d-flex mb-2">
+        <input
+          type="text"
+          id="tableSearch"
+          class="form-control search-input"
+          placeholder="Пребарај низ табела..."
+        />
+      </div>
+      <div id="tableDiv"></div>
+    </div>
+
+    <div class="export-buttons">
+      <button id="exportPdfBtn" class="btn btn-danger mr-2">Извези ПДФ</button>
+      <button id="exportExcelBtn" class="btn btn-success">Извези Ексел</button>
+    </div>
+
+    <footer class="bg-light text-lg-start">
+      <div class="d-flex justify-content-between align-items-center p-3">
+        <div></div>
+        <div class="text-center">
+          © 2025 Skopje Kladilnici | Сите права се задржани
+        </div>
+        <div class="social-icons">
+          <a href="https://facebook.com" target="_blank" class="mx-2">
+            <img
+              src="https://cdn.jsdelivr.net/npm/simple-icons@v9/icons/facebook.svg"
+              width="24"
+              alt="Facebook"
+            />
+          </a>
+          <a href="https://instagram.com" target="_blank" class="mx-2">
+            <img
+              src="https://cdn.jsdelivr.net/npm/simple-icons@v9/icons/instagram.svg"
+              width="24"
+              alt="Instagram"
+            />
+          </a>
+          <a href="https://twitter.com" target="_blank" class="mx-2">
+            <img
+              src="https://cdn.jsdelivr.net/npm/simple-icons@v9/icons/twitter.svg"
+              width="24"
+              alt="Twitter"
+            />
+          </a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
